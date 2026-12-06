@@ -730,7 +730,8 @@ def main():
         json.dump(naskah, f, ensure_ascii=False, indent=2)
     if MODE == "posting":
         vid = karyawan_pengunggah(video, caption)
-        riwayat.append({"judul": naskah["judul"], "video_id": vid, "waktu": time.strftime("%Y-%m-%d %H:%M")})
+        riwayat.append({"judul": naskah["judul"], "topik": globals().get("TOPIK_DIPILIH", ""), "video_id": vid,
+                        "waktu": time.strftime("%Y-%m-%d %H:%M")})
         with open(RIWAYAT, "w", encoding="utf-8") as f:
             json.dump(riwayat[-200:], f, ensure_ascii=False, indent=2)
     else:
