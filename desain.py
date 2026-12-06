@@ -289,9 +289,103 @@ def pasang(g):
         return (f"scale={int(W * 1.2)}:{int(H * 1.2)},zoompan=z='min(1+0.0005*on,1.05)':"
                 f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frame}:s={W}x{H}:fps={g['FPS']}")
 
+    _pasang_topik(g)
     g["gaya_subtitle"] = gaya_subtitle
     g["gerak"] = gerak
     if niche == "cuan":
         g["slide_judul"], g["slide_langkah"], g["slide_penutup"] = judul_cuan, langkah_cuan, penutup_cuan
     else:
         g["slide_judul"], g["slide_langkah"], g["slide_penutup"] = judul_hemat, langkah_hemat, penutup_hemat
+
+
+# Bank topik: tiap video mengambil 1 topik yang BELUM pernah dipakai (di kedua Page),
+# jadi isi kedua Page tidak tumpang tindih dan tidak berulang.
+TOPIK_HEMAT = [
+    "Google Lens: terjemahkan menu/tulisan asing langsung dari kamera",
+    "Google Lens: salin teks dari foto ke catatan tanpa mengetik",
+    "Circle to Search / cari apa saja di layar tanpa pindah aplikasi",
+    "mode hemat baterai & batasi aplikasi yang jalan di latar belakang",
+    "bersihkan memori penuh pakai Files by Google (file dobel, file besar, cache)",
+    "matikan notifikasi spam dari aplikasi & situs di Chrome",
+    "aktifkan verifikasi 2 langkah WhatsApp supaya akun tidak dibajak",
+    "kenali link phishing & pesan penipuan kurir/undangan .apk",
+    "kunci aplikasi & sembunyikan foto pribadi di HP",
+    "Find My Device: lacak, kunci, dan hapus data HP yang hilang",
+    "Google Password Manager: cek password bocor & bikin password kuat",
+    "ketik pakai suara (voice typing) di keyboard Gboard",
+    "pakai Gemini untuk meringkas artikel/PDF panjang",
+    "minta AI bikin jadwal belajar atau rencana kerja mingguan",
+    "pakai AI untuk latihan wawancara kerja",
+    "bikin CV rapi pakai template Canva dari HP",
+    "Google Maps: simpan peta offline sebelum ke tempat tanpa sinyal",
+    "Google Maps: bagikan lokasi real-time ke keluarga",
+    "screenshot panjang (scroll capture) dan rekam layar bawaan Android",
+    "mode fokus / digital wellbeing biar nggak kecanduan scroll",
+    "backup foto & kontak otomatis ke Google supaya aman saat ganti HP",
+    "hemat kuota: batasi data latar belakang & mode hemat data",
+    "pakai AI untuk menerjemahkan dan membalas chat bahasa Inggris",
+    "scan dokumen jadi PDF rapi pakai Google Drive",
+    "Smart Lock / unlock otomatis di rumah tanpa kurangi keamanan",
+    "atur izin aplikasi (lokasi, kamera, mikrofon) yang berlebihan",
+    "teks jadi suara: minta HP membacakan artikel",
+    "Live Caption: subtitle otomatis untuk video tanpa teks",
+    "pakai AI untuk bikin presentasi/slide sederhana dari HP",
+    "Google Keep: catatan, checklist, dan pengingat berbasis lokasi",
+]
+TOPIK_CUAN = [
+    "aturan 50/30/20 untuk bagi gaji bulanan",
+    "metode amplop digital: pisah dompet e-wallet untuk tiap kebutuhan",
+    "catat pengeluaran harian 1 menit sehari biar ketahuan duit bocor",
+    "dana darurat: berapa yang ideal dan cara mulai dari nominal kecil",
+    "cek dan hentikan langganan/auto-debit yang tidak dipakai",
+    "bandingkan harga sebelum checkout biar nggak kemahalan",
+    "trik belanja bulanan hemat: daftar belanja & beli kemasan besar",
+    "hemat ongkir: kumpulkan pesanan & manfaatkan promo gratis ongkir resmi",
+    "bawa bekal & masak sendiri: hitungan hematnya per bulan",
+    "tantangan nabung 52 minggu versi rupiah",
+    "jualan pre-order dari HP tanpa stok barang",
+    "bikin katalog produk di WhatsApp Business",
+    "foto produk bagus pakai HP dan cahaya jendela",
+    "tulis deskripsi produk yang bikin orang beli",
+    "jualan barang bekas layak pakai di marketplace",
+    "jasa titip (jastip) dari HP: cara mulai dan aturan mainnya",
+    "jasa desain sederhana pakai Canva (poster, menu, undangan)",
+    "jasa edit video pendek pakai CapCut untuk UMKM",
+    "jadi admin medsos untuk usaha kecil di sekitar rumah",
+    "jualan makanan rumahan lewat status WhatsApp",
+    "hitung harga jual: modal, untung, dan biaya tersembunyi",
+    "pisahkan uang usaha dan uang pribadi sejak awal",
+    "ciri pinjol ilegal & cara cek legalitas di OJK",
+    "ciri investasi bodong: janji untung pasti & tinggi",
+    "waspada biaya admin & potongan tersembunyi di aplikasi",
+    "hindari jebakan paylater: hitung cicilan sebelum checkout",
+    "tips minta naik gaji / nego honor freelance",
+    "jual skill mengetik & data entry dari HP dengan aman",
+    "hemat listrik & pulsa rumah: kebiasaan kecil yang berasa",
+    "mulai menabung otomatis begitu gajian (bayar diri sendiri dulu)",
+]
+
+
+def _pasang_topik(g):
+    import json
+    import random
+    niche = g["NICHE"]
+    bank = TOPIK_CUAN if niche == "cuan" else TOPIK_HEMAT
+    dipakai, judul_lain = set(), []
+    for f in ("riwayat_hemat.json", "riwayat_cuan.json"):
+        try:
+            with open(f, encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        dipakai |= {x.get("topik") for x in data if x.get("topik")}
+        if f != g["RIWAYAT"]:
+            judul_lain += [x.get("judul", "") for x in data[-30:]]
+    sisa = [t for t in bank if t not in dipakai] or bank
+    topik = random.choice(sisa)
+    g["TOPIK_DIPILIH"] = topik
+    M = g["MEREK"]
+    M["pilar"] = [f"{topik} (WAJIB membahas topik ini, jangan ganti ke topik lain)"]
+    if judul_lain:
+        M["gaya_bahasa"] += (". Jangan mirip video Page lain milik kami: " + "; ".join(judul_lain[-30:]))
+    g["log"](f"  Topik terpilih: {topik} ({len(sisa)} topik belum dipakai)")
