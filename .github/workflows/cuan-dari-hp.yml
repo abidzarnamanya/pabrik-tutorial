@@ -1,0 +1,76 @@
+name: Cuan dari HP
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "uji = buat video saja, posting = langsung posting ke Page"
+        required: true
+        default: "uji"
+        type: choice
+        options: [uji, posting]
+  # Waktu GitHub = UTC (WIB = UTC+7). Jadwal GitHub sering telat 1-2 jam, jadi dibuat lebih awal.
+  schedule:
+    - cron: "41 23 * * *"  # 06:41 WIB -> tayang sekitar 08:00
+    - cron: "41 4 * * *"  # 11:41 WIB -> sekitar 13:00
+    - cron: "41 11 * * *"  # 18:41 WIB -> sekitar 20:00
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bot-cuan
+  cancel-in-progress: false
+
+jobs:
+  buat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pasang alat
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q requests pillow edge-tts
+          mkdir -p fonts
+          for f in ExtraBold SemiBold; do
+            curl -sfL -o fonts/Poppins-$f.ttf https://github.com/google/fonts/raw/main/ofl/poppins/Poppins-$f.ttf || rm -f fonts/Poppins-$f.ttf
+          done
+      - name: Jalankan bot
+        env:
+          MODE: ${{ github.event.inputs.mode || 'posting' }}
+          NICHE: cuan
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID_CUAN }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN_CUAN }}
+          DURASI_DETIK: ${{ vars.DURASI_DETIK_CUAN || '45' }}
+          GAMBAR_AI: ${{ vars.GAMBAR_AI || 'ya' }}
+          SUARA: ${{ vars.SUARA_CUAN }}
+        run: python pabrik.py
+      - name: Simpan hasil untuk dicek
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hasil-cuan
+          path: |
+            hasil/video_final.mp4
+            hasil/caption.txt
+            hasil/naskah.json
+          retention-days: 2
+          if-no-files-found: ignore
+      - name: Catat riwayat (supaya topik tidak diulang)
+        if: success()
+        run: |
+          if [ -n "$(git status --porcelain riwayat_cuan.json)" ]; then
+            git config user.name "pabrik-tutorial-bot"
+            git config user.email "bot@users.noreply.github.com"
+            git add riwayat_cuan.json
+            git commit -m "Catat riwayat Cuan dari HP"
+            for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
+          fi
