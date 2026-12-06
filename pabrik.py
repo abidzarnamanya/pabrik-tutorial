@@ -561,10 +561,7 @@ def potong_kata(teks, maks=4):
 
 def buat_subtitle(bagian, path):
     """bagian = [(teks, mulai, selesai)] -> file .ass (teks muncul per 3-4 kata)."""
-    if NICHE == "hemat":
-        gaya = "&H00FFFFFF,&H00FFFFFF,&H00602A10,&H00602A10,-1,0,0,0,100,100,0,0,3,14,0,2,90,90,300,1"
-    else:
-        gaya = "&H00141414,&H00141414,&H00FFFFFF,&H00141414,-1,0,0,0,100,100,0,0,3,14,0,2,90,90,300,1"
+    gaya, ukuran = gaya_subtitle()
     f = cari_font("tebal") or ""
     nama_font = ("Poppins ExtraBold" if "ExtraBold" in f else "Poppins" if "Poppins" in f else "DejaVu Sans")
     baris = [
@@ -573,7 +570,7 @@ def buat_subtitle(bagian, path):
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
         "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, "
         "Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-        f"Style: Utama,{nama_font},82,{gaya}", "",
+        f"Style: Utama,{nama_font},{ukuran},{gaya}", "",
         "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
     for teks, mulai, selesai in bagian:
@@ -622,8 +619,7 @@ def karyawan_editor(n):
         out = f"{FOLDER}/klip_{i}.mp4"
         frame = int(d * FPS)
         # zoom pelan supaya slide terasa hidup
-        zoom = (f"scale={W * 2}:{H * 2},zoompan=z='min(1+0.0006*on,1.06)':x='iw/2-(iw/zoom/2)':"
-                f"y='ih/2-(ih/zoom/2)':d={frame}:s={W}x{H}:fps={FPS}")
+        zoom = gerak(frame)
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-i", gambar, "-i", suara,
                         "-filter_complex", f"[0:v]{zoom},format=yuv420p[v];[1:a]apad,aresample=44100[a]",
                         "-map", "[v]", "-map", "[a]", "-t", f"{d:.2f}", "-c:v", "libx264", "-preset",
@@ -688,6 +684,22 @@ def karyawan_pengunggah(video, caption):
         sys.exit(f"[GAGAL] Facebook menolak (finish): {r.text[:500]}")
     log(f"  Berhasil! ID video Reels: {video_id}")
     return video_id
+
+
+def gaya_subtitle():
+    return "&H00FFFFFF,&H00FFFFFF,&H00602A10,&H00602A10,-1,0,0,0,100,100,0,0,3,14,0,2,90,90,300,1", 82
+
+
+def gerak(frame):
+    return (f"scale={int(W * 1.2)}:{int(H * 1.2)},zoompan=z='min(1+0.0005*on,1.05)':"
+            f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frame}:s={W}x{H}:fps={FPS}")
+
+
+try:  # tampilan khusus tiap Page (desain.py)
+    import desain
+    desain.pasang(globals())
+except ImportError:
+    pass
 
 
 # ------------------------------------------------------------------ bos
