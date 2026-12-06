@@ -1,0 +1,76 @@
+name: Hemat Pintar AI
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "uji = buat video saja, posting = langsung posting ke Page"
+        required: true
+        default: "uji"
+        type: choice
+        options: [uji, posting]
+  # Waktu GitHub = UTC (WIB = UTC+7). Jadwal GitHub sering telat 1-2 jam, jadi dibuat lebih awal.
+  schedule:
+    - cron: "37 22 * * *"  # 05:37 WIB -> tayang sekitar 07:00
+    - cron: "37 3 * * *"  # 10:37 WIB -> sekitar 12:00
+    - cron: "37 10 * * *"  # 17:37 WIB -> sekitar 19:00
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bot-hemat
+  cancel-in-progress: false
+
+jobs:
+  buat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pasang alat
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q requests pillow edge-tts
+          mkdir -p fonts
+          for f in ExtraBold SemiBold; do
+            curl -sfL -o fonts/Poppins-$f.ttf https://github.com/google/fonts/raw/main/ofl/poppins/Poppins-$f.ttf || rm -f fonts/Poppins-$f.ttf
+          done
+      - name: Jalankan bot
+        env:
+          MODE: ${{ github.event.inputs.mode || 'posting' }}
+          NICHE: hemat
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID_HEMAT }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN_HEMAT }}
+          DURASI_DETIK: ${{ vars.DURASI_DETIK_HEMAT || '45' }}
+          GAMBAR_AI: ${{ vars.GAMBAR_AI || 'ya' }}
+          SUARA: ${{ vars.SUARA_HEMAT }}
+        run: python pabrik.py
+      - name: Simpan hasil untuk dicek
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hasil-hemat
+          path: |
+            hasil/video_final.mp4
+            hasil/caption.txt
+            hasil/naskah.json
+          retention-days: 2
+          if-no-files-found: ignore
+      - name: Catat riwayat (supaya topik tidak diulang)
+        if: success()
+        run: |
+          if [ -n "$(git status --porcelain riwayat_hemat.json)" ]; then
+            git config user.name "pabrik-tutorial-bot"
+            git config user.email "bot@users.noreply.github.com"
+            git add riwayat_hemat.json
+            git commit -m "Catat riwayat Hemat Pintar AI"
+            for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
+          fi
